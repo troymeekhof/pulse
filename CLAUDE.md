@@ -62,8 +62,12 @@ build.sh                          ./build.sh | --install | --package (universal 
   installs silently (`SUAutomaticallyUpdate`); gear menu → "Check for Updates…" + version.
   Feed: `appcast.xml` on main (raw.githubusercontent). `SUPublicEDKey` in Info.plist; the EdDSA
   **private key lives only in Troy's login Keychain** — back it up with
-  `.build/artifacts/sparkle/Sparkle/bin/generate_keys -x <file>`; losing it means installed copies
+  `~/Library/Caches/pulse-build/artifacts/sparkle/Sparkle/bin/generate_keys -x <file>`; losing it means installed copies
   can never be updated again.
+- iCloud syncs ~/Documents and offloads idle files: SwiftPM build cache is in
+  `~/Library/Caches/pulse-build` (`--scratch-path`, override with `PULSE_BUILD_DIR`), because a
+  `.build` inside the project made `swift build` hang on offloaded files. If git or sources hang,
+  `find . -flags +dataless` shows offloaded files; reading them (`cat > /dev/null`) downloads them.
 - `build.sh` assembles/signs in `$TMPDIR/pulse-build` (iCloud-synced ~/Documents breaks codesign),
   embeds Sparkle.framework, signs inside-out. `SIGN_IDENTITY` env var (default ad-hoc `-`);
   hardened runtime only with a real identity.

@@ -42,13 +42,14 @@ struct MenuBarLabel: View {
     @AppStorage("labelStyle") private var labelStyle: BarStyle = .both
 
     enum BarStyle: String, CaseIterable, Identifiable {
-        case both, all, gpu, memory, power, net, disk, icon
+        case both, all, gpu, memory, power, battery, net, disk, icon
         var id: String { rawValue }
         var title: String {
             switch self {
             case .both: return "GPU + Memory"
             case .all: return "GPU + Memory + Watts"
             case .power: return "Watts only"
+            case .battery: return "Battery (charge rate + time)"
             case .net: return "Network ↓↑"
             case .disk: return "Disk read/write"
             case .gpu: return "GPU only"
@@ -70,8 +71,24 @@ struct MenuBarLabel: View {
         if [.both, .all, .memory].contains(labelStyle) { parts.append(Fmt.bytes(monitor.memory.used, decimals: 1)) }
         if [.all, .power].contains(labelStyle) { parts.append(Fmt.watts(monitor.power.systemWatts)) }
         if labelStyle == .net { parts.append("↓\(Fmt.rate(monitor.net.downBps)) ↑\(Fmt.rate(monitor.net.upBps))") }
+        if labelStyle == .battery { parts.append(batteryText) }
         if labelStyle == .disk { parts.append("R \(Fmt.rate(monitor.disk.readBps)) W \(Fmt.rate(monitor.disk.writeBps))") }
         return parts.joined(separator: "  ·  ")
+    }
+
+    // "⚡ 88 W · 0:37" while charging (time to 80%, then to full); "62% · 4:12" on battery
+    private var batteryText: String {
+        let b = monitor.battery
+        guard b.present else { return "No battery" }
+        switch b.status {
+        case .charging:
+            let eta = b.percent < 80 ? b.minutesTo80 : b.minutesToFull
+            return "⚡\(Fmt.watts(b.watts))" + (eta.map { " · " + Fmt.clock($0) } ?? "")
+        case .onBattery:
+            return "\(Int(b.percent.rounded()))%" + (b.minutesToEmpty.map { " · " + Fmt.clock($0) } ?? "")
+        case .charged, .paused:
+            return "\(Int(b.percent.rounded()))%"
+        }
     }
 
     @MainActor private func renderLabel() -> NSImage {

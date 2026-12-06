@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 VERSION="${1:-}"
 NOTES="${2:-Bug fixes and improvements.}"
 REPO="troymeekhof/pulse"
-SPARKLE_BIN=".build/artifacts/sparkle/Sparkle/bin"
+SPARKLE_BIN="${PULSE_BUILD_DIR:-$HOME/Library/Caches/pulse-build}/artifacts/sparkle/Sparkle/bin"
 
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Usage: ./release.sh <version, e.g. 1.1> [\"release notes\"]"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }

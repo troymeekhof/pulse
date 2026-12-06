@@ -84,6 +84,7 @@ final class Monitor: ObservableObject {
     @Published var memory = MemorySample()
     @Published var thermal = ThermalSample()
     @Published var power = PowerSample()
+    @Published var battery = BatterySample()
     @Published var powerHistory = History(capacity: 90)
     @Published var energy = EnergyTotals()
     let store = EnergyStore()
@@ -202,6 +203,12 @@ final class Monitor: ObservableObject {
             }
         }
 
+        // Battery gauge: cheap IORegistry read, but it only changes every few seconds
+        if now.timeIntervalSince(lastBattery) >= 2 {
+            lastBattery = now
+            battery = BatteryReader.read()
+        }
+
         thermal.state = ProcessInfo.processInfo.thermalState
         // pmset spawns a process; refresh it every ~3 s rather than every tick.
         if now.timeIntervalSince(lastPmset) >= 3 {
@@ -217,6 +224,7 @@ final class Monitor: ObservableObject {
     }
 
     private var lastPmset = Date.distantPast
+    private var lastBattery = Date.distantPast
 
     // MARK: Thermal limits via `pmset -g therm` (no root needed)
 

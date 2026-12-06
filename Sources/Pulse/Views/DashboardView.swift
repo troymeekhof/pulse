@@ -40,6 +40,7 @@ struct DashboardView: View {
                 }
                 memoryBreakdown
                 powerCard
+                if monitor.battery.present { batteryCard }
                 thermalCard
             }
             if !compact || tab == 1 {
@@ -252,6 +253,97 @@ struct DashboardView: View {
                 }
             }
         }
+    }
+
+    // MARK: Battery
+
+    private var batteryCard: some View {
+        let b = monitor.battery
+        let color: Color = {
+            switch b.status {
+            case .charging, .charged: return Theme.good
+            case .paused: return Theme.warn
+            case .onBattery: return b.percent < 20 ? Theme.bad : Theme.powerA
+            }
+        }()
+        let icon: String = {
+            if b.status == .charging || b.status == .charged { return "battery.100percent.bolt" }
+            switch b.percent {
+            case ..<13: return "battery.0percent"
+            case ..<38: return "battery.25percent"
+            case ..<63: return "battery.50percent"
+            case ..<88: return "battery.75percent"
+            default: return "battery.100percent"
+            }
+        }()
+        return Card(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
+                    Text("BATTERY").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Text(b.statusLabel)
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(color)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if b.status == .charging || b.status == .onBattery {
+                        Text(Fmt.watts(abs(b.watts)))
+                            .font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                        Text(b.status == .charging ? "into battery" : "from battery")
+                            .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer()
+                    Text("\(Int(b.percent.rounded()))%")
+                        .font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
+                }
+                chargeBar(b.percent, color: color)
+                HStack(spacing: 22) {
+                    switch b.status {
+                    case .charging:
+                        Stat(label: "To 80%", value: b.percent >= 80 ? "Done" : b.minutesTo80.map(Fmt.duration) ?? "—")
+                        Stat(label: "To 100%", value: b.minutesToFull.map(Fmt.duration) ?? "Estimating…")
+                    case .onBattery:
+                        Stat(label: "Time left", value: b.minutesToEmpty.map(Fmt.duration) ?? "Estimating…")
+                    case .paused:
+                        Text("Plugged in and holding the charge (Optimized Charging or a charge limit).")
+                            .font(.system(size: 10.5)).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    case .charged:
+                        EmptyView()
+                    }
+                    if let h = b.healthPercent { Stat(label: "Health", value: "\(Int(h.rounded()))%") }
+                    if let c = b.cycles { Stat(label: "Cycles", value: "\(c)") }
+                    Spacer(minLength: 0)
+                }
+                let details = [
+                    b.externalPower ? b.adapterName : nil,
+                    b.temperatureC.map { String(format: "%.0f °C", $0) },
+                    b.thermallyLimited && b.status == .charging ? "slowed by heat" : nil,
+                ].compactMap { $0 }
+                if !details.isEmpty {
+                    Text(details.joined(separator: " · "))
+                        .font(.system(size: 10)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+            }
+        }
+    }
+
+    /// Charge level with a tick at 80% (where fast charging ends).
+    private func chargeBar(_ percent: Double, color: Color) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.08))
+                Capsule()
+                    .fill(LinearGradient(colors: [color.opacity(0.7), color], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: geo.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
+                    .animation(.easeOut(duration: 0.5), value: percent)
+                Rectangle().fill(Color.white.opacity(0.35))
+                    .frame(width: 1.5, height: 10)
+                    .offset(x: geo.size.width * 0.8)
+            }
+        }
+        .frame(height: 6)
     }
 
     // MARK: Thermal

@@ -17,19 +17,22 @@ if ! xcode-select -p >/dev/null 2>&1; then
   exit 1
 fi
 
+# Build cache lives outside the project: ~/Documents syncs via iCloud, which offloads idle
+# files and makes swift build hang waiting for them.
+BUILD_DIR="${PULSE_BUILD_DIR:-$HOME/Library/Caches/pulse-build}"
 echo "▸ Compiling (release, Apple Silicon)…"
-swift build -c release --arch arm64 2>&1 | grep -v "^\[" || true
-ARM=".build/arm64-apple-macosx/release/Pulse"
-[ -x "$ARM" ] || ARM=".build/release/Pulse"
+swift build -c release --arch arm64 --scratch-path "$BUILD_DIR" 2>&1 | grep -v "^\[" || true
+ARM="$BUILD_DIR/arm64-apple-macosx/release/Pulse"
+[ -x "$ARM" ] || ARM="$BUILD_DIR/release/Pulse"
 [ -x "$ARM" ] || { echo "Build failed — binary not found."; exit 1; }
 BIN="$ARM"
 
 if [ "$MODE" == "--package" ]; then
   echo "▸ Compiling Intel version…"
-  swift build -c release --arch x86_64 2>&1 | grep -v "^\[" || true
-  X86=".build/x86_64-apple-macosx/release/Pulse"
-  if [ -x "$X86" ] && lipo -create "$ARM" "$X86" -output .build/Pulse-universal 2>/dev/null; then
-    BIN=".build/Pulse-universal"
+  swift build -c release --arch x86_64 --scratch-path "$BUILD_DIR" 2>&1 | grep -v "^\[" || true
+  X86="$BUILD_DIR/x86_64-apple-macosx/release/Pulse"
+  if [ -x "$X86" ] && lipo -create "$ARM" "$X86" -output "$BUILD_DIR/Pulse-universal" 2>/dev/null; then
+    BIN="$BUILD_DIR/Pulse-universal"
     echo "▸ Universal binary: $(lipo -archs "$BIN")"
   else
     echo "▸ Intel build not available — packaging Apple Silicon only (M1/M2/M3/M4 Macs)."
